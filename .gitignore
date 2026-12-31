@@ -1,0 +1,11 @@
+# Frontend
+node_modules/
+.next/
+out/
+coverage/
+*.tsbuildinfo
+
+# Environment lokal
+.env
+.env.*
+!.env.example
