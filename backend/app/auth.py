@@ -3,16 +3,17 @@ from typing import Annotated, Literal
 from uuid import UUID
 
 import jwt
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Body, Depends
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pwdlib import PasswordHash
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 
+from app import api_docs as docs
 from app.config import Settings, get_settings
 from app.db.models import User
 from app.db.session import DatabaseSession
-from app.errors import ApiError, ErrorResponse
+from app.errors import ApiError
 
 router = APIRouter(prefix="/auth", tags=["Auth"])
 bearer = HTTPBearer(auto_error=False)
@@ -42,9 +43,24 @@ def unauthorized() -> ApiError:
     )
 
 
-@router.post("/login", responses={401: {"model": ErrorResponse}})
+@router.post(
+    "/login",
+    summary="Login",
+    description="Masukkan kredensial akun yang sudah terdaftar. Contoh memakai akun demo awal. Masa berlaku token dinyatakan dalam detik (`expires_in`).",
+    responses={
+        200: docs.response("Token JWT untuk akses API.", docs.TOKEN),
+        401: docs.error("invalid_credentials", "Nama pengguna atau kata sandi salah."),
+        422: docs.error(
+            "validation_error",
+            "Periksa kembali data yang dikirim.",
+            password="Field required",
+        ),
+    },
+)
 def login(
-    payload: LoginRequest,
+    payload: Annotated[
+        LoginRequest, Body(openapi_examples={"demo": {"value": docs.LOGIN}})
+    ],
     session: DatabaseSession,
     settings: Annotated[Settings, Depends(get_settings)],
 ) -> TokenResponse:

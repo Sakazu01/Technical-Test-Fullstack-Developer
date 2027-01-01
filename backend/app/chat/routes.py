@@ -4,23 +4,26 @@ from typing import Annotated, Literal
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Body, Depends
 from pydantic import BaseModel, Field, StringConstraints
 from sqlalchemy import func, select
 from sqlalchemy.orm import joinedload
 
+from app import api_docs as docs
 from app.auth import require_user
 from app.chat.provider import ChatIntent, get_classifier
 from app.config import Settings, get_settings
 from app.db.models import Task, TaskStatus
 from app.db.session import DatabaseSession
-from app.errors import ErrorResponse
 
 router = APIRouter(
     prefix="/chat",
     tags=["Chat"],
     dependencies=[Depends(require_user)],
-    responses={401: {"model": ErrorResponse}, 503: {"model": ErrorResponse}},
+    responses={
+        401: docs.UNAUTHORIZED,
+        503: docs.error("chat_unavailable", "Provider chatbot belum dikonfigurasi."),
+    },
 )
 
 
@@ -63,9 +66,49 @@ class ChatResponse(BaseModel):
     data: ChatData = Field(default_factory=ChatData)
 
 
-@router.post("", response_model=ChatResponse)
+@router.post(
+    "",
+    response_model=ChatResponse,
+    summary="Tanya chatbot",
+    description=(
+        "LLM mengenali pertanyaan. API membaca data terbaru dari PostgreSQL tanpa mengubah tugas. "
+        "Tenggat hari ini mengikuti TASK_TIMEZONE (default Asia/Jakarta). Judul ambigu menghasilkan `clarification`, "
+        "pertanyaan di luar cakupan menghasilkan `unsupported`."
+    ),
+    responses={
+        200: docs.response("Jawaban dan data pendukung.", docs.ANSWER),
+        422: docs.error(
+            "validation_error",
+            "Periksa kembali data yang dikirim.",
+            message="Field required",
+        ),
+    },
+)
 def ask_chat(
-    payload: ChatRequest,
+    payload: Annotated[
+        ChatRequest,
+        Body(
+            openapi_examples={
+                "selesai": {"summary": "Jumlah tugas selesai", "value": docs.QUESTION},
+                "aktif": {
+                    "summary": "Tugas belum selesai",
+                    "value": {
+                        "message": "Tampilkan semua task yang statusnya belum selesai."
+                    },
+                },
+                "hari_ini": {
+                    "summary": "Tenggat hari ini",
+                    "value": {"message": "Tugas apa saja yang deadlinenya hari ini?"},
+                },
+                "assignee": {
+                    "summary": "Penanggung jawab",
+                    "value": {
+                        "message": "Siapa assignee dari task Audit halaman login?"
+                    },
+                },
+            }
+        ),
+    ],
     session: DatabaseSession,
     classify: Annotated[Callable[[str], ChatIntent], Depends(get_classifier)],
     settings: Annotated[Settings, Depends(get_settings)],
