@@ -295,3 +295,112 @@ def test_chat_rejects_invalid_provider_configuration(url):
         classify_question("Tugas hari ini", settings)
     assert failure.value.status == 503
     assert failure.value.details.code == "chat_unavailable"
+
+
+def test_query_values_stay_literal(client, credentials):
+    users = client.get("/api/v1/users", headers=credentials).json()
+    title = "Catatan O'Neil 100%_versi <b>awal</b>"
+    payload = make_payload(users[0]["id"])
+    for name in (title, title.replace("%_", "edisi")):
+        created = client.post(
+            "/api/v1/tasks", headers=credentials, json=payload | {"title": name}
+        )
+        assert created.status_code == 201
+        assert created.json()["title"] == name
+
+    found = client.get(
+        "/api/v1/tasks", params={"q": "O'Neil 100%_"}, headers=credentials
+    )
+    assert [row["title"] for row in found.json()["items"]] == [title]
+    client.app.dependency_overrides[get_classifier] = lambda: (
+        lambda _: ChatIntent(operation="find_assignee", title=title)
+    )
+    answer = client.post(
+        "/api/v1/chat", headers=credentials, json={"message": "Siapa assignee?"}
+    )
+    assert answer.json()["data"]["tasks"][0]["title"] == title
+    assert answer.json()["data"]["count"] == 1
+    assert (
+        client.get(
+            "/api/v1/tasks", params={"q": "a\x00b"}, headers=credentials
+        ).status_code
+        == 422
+    )
+    assert (
+        client.post(
+            "/api/v1/tasks",
+            headers=credentials,
+            json=payload | {"description": "a\x00b"},
+        ).status_code
+        == 422
+    )
+
+
+def test_protected_routes_and_response_headers(client, credentials):
+    task = "/api/v1/tasks/" + str(uuid4())
+    for method, path in [
+        ("GET", "/api/v1/users"),
+        ("GET", "/api/v1/tasks"),
+        ("POST", "/api/v1/tasks"),
+        ("GET", task),
+        ("PATCH", task),
+        ("DELETE", task),
+        ("POST", "/api/v1/chat"),
+    ]:
+        assert client.request(method, path).status_code == 401
+    result = client.get(
+        "/api/v1/tasks", headers=credentials | {"Origin": "https://untrusted.example"}
+    )
+    assert result.headers["cache-control"] == "no-store"
+    assert result.headers["x-content-type-options"] == "nosniff"
+    assert result.headers["x-frame-options"] == "DENY"
+    assert "access-control-allow-origin" not in result.headers
+
+
+def test_login_and_chat_limits(client, credentials):
+    from app.security import RequestLimit
+
+    client.app.state.login_limit = RequestLimit(1)
+    client.app.state.chat_limit = RequestLimit(1)
+
+    def login():
+        return client.post(
+            "/api/v1/auth/login", json={"username": "demo", "password": "wrong"}
+        )
+
+    assert login().status_code == 401
+    limited = login()
+    assert limited.status_code == 429
+    assert 0 < int(limited.headers["Retry-After"]) <= 60
+
+    calls = []
+
+    def classify(message):
+        calls.append(message)
+        return ChatIntent(operation="unsupported", title=None)
+
+    client.app.dependency_overrides[get_classifier] = lambda: classify
+
+    def ask():
+        return client.post(
+            "/api/v1/chat", json={"message": "Ubah tugas saya"}, headers=credentials
+        )
+
+    assert ask().json()["kind"] == "unsupported"
+    assert ask().status_code == 429
+    assert len(calls) == 1
+
+
+def test_limit_expires_and_separates_keys(monkeypatch):
+    from app import security
+
+    now = 0
+    monkeypatch.setattr(security, "monotonic", lambda: now)
+    limit = security.RequestLimit(1)
+    limit.check("first")
+    limit.check("second")
+    with pytest.raises(ApiError) as caught:
+        limit.check("first")
+    assert caught.value.status == 429
+    now = 60
+    limit.check("first")

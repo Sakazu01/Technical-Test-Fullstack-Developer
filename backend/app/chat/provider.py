@@ -37,8 +37,8 @@ class ChatIntent(BaseModel):
         if title is None:
             return None
         title = title.strip()
-        if len(title) > 120:
-            raise ValueError("Task title is too long.")
+        if len(title) > 120 or "\x00" in title:
+            raise ValueError("Invalid task title.")
         return title or None
 
 

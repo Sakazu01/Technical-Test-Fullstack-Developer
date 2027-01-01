@@ -4,8 +4,8 @@ from typing import Annotated, Literal
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter, Body, Depends
-from pydantic import BaseModel, Field, StringConstraints
+from fastapi import APIRouter, Body, Depends, Request
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from sqlalchemy import func, select
 from sqlalchemy.orm import joinedload
 
@@ -13,21 +13,22 @@ from app import api_docs as docs
 from app.auth import require_user
 from app.chat.provider import ChatIntent, get_classifier
 from app.config import Settings, get_settings
-from app.db.models import Task, TaskStatus
+from app.db.models import Task, TaskStatus, User
 from app.db.session import DatabaseSession
 
 router = APIRouter(
     prefix="/chat",
     tags=["Chat"],
-    dependencies=[Depends(require_user)],
     responses={
         401: docs.UNAUTHORIZED,
+        429: docs.RATE_LIMITED,
         503: docs.error("chat_unavailable", "Provider chatbot belum dikonfigurasi."),
     },
 )
 
 
 class ChatRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
     message: Annotated[
         str, StringConstraints(strip_whitespace=True, min_length=1, max_length=1000)
     ]
@@ -85,6 +86,8 @@ class ChatResponse(BaseModel):
     },
 )
 def ask_chat(
+    request: Request,
+    user: Annotated[User, Depends(require_user)],
     payload: Annotated[
         ChatRequest,
         Body(
@@ -113,6 +116,7 @@ def ask_chat(
     classify: Annotated[Callable[[str], ChatIntent], Depends(get_classifier)],
     settings: Annotated[Settings, Depends(get_settings)],
 ) -> ChatResponse:
+    request.app.state.chat_limit.check(str(user.id))
     session.rollback()
     intent = classify(payload.message)
 
