@@ -4,12 +4,14 @@ import { formatDeadline, statuses, statusNames, type Task, type TaskStatus } fro
 export function TaskList({
   tasks,
   updating,
+  onAsk,
   onEdit,
   onDelete,
   onStatusChange,
 }: {
   tasks: Task[];
   updating: string | null;
+  onAsk: (task: Task) => void;
   onEdit: (task: Task) => void;
   onDelete: (task: Task) => void;
   onStatusChange: (task: Task, status: TaskStatus) => void;
@@ -46,6 +48,10 @@ export function TaskList({
             <td data-label="Tenggat"><time dateTime={task.deadline}>{formatDeadline(task.deadline)}</time></td>
             <td data-label="Penanggung jawab">{task.assignee.display_name}</td>
             <td className="task-actions">
+              <button type="button" className="icon-button" title="Tanya chatbot tentang tugas ini"
+                aria-label={`Tanya tentang ${task.title}`} onClick={() => onAsk(task)}>
+                <Icon name="chat" width={17} height={17} />
+              </button>
               <button type="button" className="icon-button" aria-label={`Edit ${task.title}`} onClick={() => onEdit(task)}>
                 <Icon name="edit" width={17} height={17} />
               </button>

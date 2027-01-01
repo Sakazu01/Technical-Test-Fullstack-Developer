@@ -118,7 +118,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"username\": \"{{username}}\",\n  \"password\": \"{{password}}\"\n}",
+              "raw": "{\n  \"username\": \"{{username}}\",\n  \"password\": \"salah\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -177,14 +177,17 @@
             }
           ],
           "cookie": [],
-          "body": "[\n  {\n    \"id\": \"4886eab2-481a-44e4-bab2-dd7ffc6ef7c6\",\n    \"display_name\": \"Rani Putri\"\n  }\n]"
+          "body": "[\n  {\n    \"id\": \"9fd48157-2ad2-5606-9583-90cf24eccd27\",\n    \"display_name\": \"Rani Putri\"\n  }\n]"
         },
         {
           "name": "Unauthorized",
           "originalRequest": {
             "method": "GET",
             "header": [],
-            "url": "{{base_url}}/api/v1/users"
+            "url": "{{base_url}}/api/v1/users",
+            "auth": {
+              "type": "noauth"
+            }
           },
           "status": "Unauthorized",
           "code": 401,
@@ -238,7 +241,7 @@
             }
           ],
           "cookie": [],
-          "body": "{\n  \"items\": [\n    {\n      \"title\": \"Periksa dokumentasi\",\n      \"description\": \"Cocokkan contoh Postman dengan respons API.\",\n      \"status\": \"todo\",\n      \"deadline\": \"2030-07-15\",\n      \"assignee_id\": \"4886eab2-481a-44e4-bab2-dd7ffc6ef7c6\",\n      \"id\": \"7f10f2fc-b3f6-4d17-b967-76ca4d97d812\",\n      \"assignee\": {\n        \"id\": \"4886eab2-481a-44e4-bab2-dd7ffc6ef7c6\",\n        \"display_name\": \"Rani Putri\"\n      },\n      \"created_at\": \"2030-07-12T02:00:00Z\",\n      \"updated_at\": \"2030-07-12T02:00:00Z\"\n    }\n  ],\n  \"total\": 1,\n  \"page\": 1,\n  \"page_size\": 25\n}"
+          "body": "{\n  \"items\": [\n    {\n      \"title\": \"Periksa dokumentasi\",\n      \"description\": \"Cocokkan contoh Postman dengan respons API.\",\n      \"status\": \"todo\",\n      \"deadline\": \"2030-07-15\",\n      \"assignee_id\": \"9fd48157-2ad2-5606-9583-90cf24eccd27\",\n      \"id\": \"7f10f2fc-b3f6-4d17-b967-76ca4d97d812\",\n      \"assignee\": {\n        \"id\": \"9fd48157-2ad2-5606-9583-90cf24eccd27\",\n        \"display_name\": \"Rani Putri\"\n      },\n      \"created_at\": \"2030-07-12T02:00:00Z\",\n      \"updated_at\": \"2030-07-12T02:00:00Z\"\n    }\n  ],\n  \"total\": 1,\n  \"page\": 1,\n  \"page_size\": 25\n}"
         }
       ],
       "event": [
@@ -348,7 +351,7 @@
             }
           ],
           "cookie": [],
-          "body": "{\n  \"title\": \"Periksa dokumentasi\",\n  \"description\": \"Cocokkan contoh Postman dengan respons API.\",\n  \"status\": \"todo\",\n  \"deadline\": \"2030-07-15\",\n  \"assignee_id\": \"4886eab2-481a-44e4-bab2-dd7ffc6ef7c6\",\n  \"id\": \"7f10f2fc-b3f6-4d17-b967-76ca4d97d812\",\n  \"assignee\": {\n    \"id\": \"4886eab2-481a-44e4-bab2-dd7ffc6ef7c6\",\n    \"display_name\": \"Rani Putri\"\n  },\n  \"created_at\": \"2030-07-12T02:00:00Z\",\n  \"updated_at\": \"2030-07-12T02:00:00Z\"\n}"
+          "body": "{\n  \"title\": \"Periksa dokumentasi\",\n  \"description\": \"Cocokkan contoh Postman dengan respons API.\",\n  \"status\": \"todo\",\n  \"deadline\": \"2030-07-15\",\n  \"assignee_id\": \"9fd48157-2ad2-5606-9583-90cf24eccd27\",\n  \"id\": \"7f10f2fc-b3f6-4d17-b967-76ca4d97d812\",\n  \"assignee\": {\n    \"id\": \"9fd48157-2ad2-5606-9583-90cf24eccd27\",\n    \"display_name\": \"Rani Putri\"\n  },\n  \"created_at\": \"2030-07-12T02:00:00Z\",\n  \"updated_at\": \"2030-07-12T02:00:00Z\"\n}"
         },
         {
           "name": "Unprocessable Entity",
@@ -363,7 +366,7 @@
             "url": "{{base_url}}/api/v1/tasks",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"title\": \"Periksa dokumentasi\",\n  \"description\": \"Cocokkan contoh Postman dengan respons API.\",\n  \"status\": \"todo\",\n  \"deadline\": \"2030-07-15\",\n  \"assignee_id\": \"{{assignee_id}}\"\n}",
+              "raw": "{\n  \"title\": \"Periksa dokumentasi\",\n  \"description\": \"Cocokkan contoh Postman dengan respons API.\",\n  \"status\": \"todo\",\n  \"deadline\": \"2030-07-15\",\n  \"assignee_id\": \"00000000-0000-0000-0000-000000000000\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -381,7 +384,7 @@
             }
           ],
           "cookie": [],
-          "body": "{\n  \"error\": {\n    \"code\": \"validation_error\",\n    \"message\": \"Periksa kembali data yang dikirim.\"\n  }\n}"
+          "body": "{\n  \"error\": {\n    \"code\": \"validation_error\",\n    \"message\": \"Penanggung jawab tidak ditemukan.\",\n    \"fields\": {\n      \"assignee_id\": \"Pilih pengguna yang tersedia.\"\n    }\n  }\n}"
         }
       ],
       "event": [
@@ -422,7 +425,7 @@
             }
           ],
           "cookie": [],
-          "body": "{\n  \"title\": \"Periksa dokumentasi\",\n  \"description\": \"Cocokkan contoh Postman dengan respons API.\",\n  \"status\": \"todo\",\n  \"deadline\": \"2030-07-15\",\n  \"assignee_id\": \"4886eab2-481a-44e4-bab2-dd7ffc6ef7c6\",\n  \"id\": \"7f10f2fc-b3f6-4d17-b967-76ca4d97d812\",\n  \"assignee\": {\n    \"id\": \"4886eab2-481a-44e4-bab2-dd7ffc6ef7c6\",\n    \"display_name\": \"Rani Putri\"\n  },\n  \"created_at\": \"2030-07-12T02:00:00Z\",\n  \"updated_at\": \"2030-07-12T02:00:00Z\"\n}"
+          "body": "{\n  \"title\": \"Periksa dokumentasi\",\n  \"description\": \"Cocokkan contoh Postman dengan respons API.\",\n  \"status\": \"todo\",\n  \"deadline\": \"2030-07-15\",\n  \"assignee_id\": \"9fd48157-2ad2-5606-9583-90cf24eccd27\",\n  \"id\": \"7f10f2fc-b3f6-4d17-b967-76ca4d97d812\",\n  \"assignee\": {\n    \"id\": \"9fd48157-2ad2-5606-9583-90cf24eccd27\",\n    \"display_name\": \"Rani Putri\"\n  },\n  \"created_at\": \"2030-07-12T02:00:00Z\",\n  \"updated_at\": \"2030-07-12T02:00:00Z\"\n}"
         },
         {
           "name": "Not Found",
@@ -509,7 +512,7 @@
             }
           ],
           "cookie": [],
-          "body": "{\n  \"title\": \"Dokumentasi sudah diperiksa\",\n  \"description\": \"Cocokkan contoh Postman dengan respons API.\",\n  \"status\": \"done\",\n  \"deadline\": \"2030-07-15\",\n  \"assignee_id\": \"4886eab2-481a-44e4-bab2-dd7ffc6ef7c6\",\n  \"id\": \"7f10f2fc-b3f6-4d17-b967-76ca4d97d812\",\n  \"assignee\": {\n    \"id\": \"4886eab2-481a-44e4-bab2-dd7ffc6ef7c6\",\n    \"display_name\": \"Rani Putri\"\n  },\n  \"created_at\": \"2030-07-12T02:00:00Z\",\n  \"updated_at\": \"2030-07-12T02:15:00Z\"\n}"
+          "body": "{\n  \"title\": \"Dokumentasi sudah diperiksa\",\n  \"description\": \"Cocokkan contoh Postman dengan respons API.\",\n  \"status\": \"done\",\n  \"deadline\": \"2030-07-15\",\n  \"assignee_id\": \"9fd48157-2ad2-5606-9583-90cf24eccd27\",\n  \"id\": \"7f10f2fc-b3f6-4d17-b967-76ca4d97d812\",\n  \"assignee\": {\n    \"id\": \"9fd48157-2ad2-5606-9583-90cf24eccd27\",\n    \"display_name\": \"Rani Putri\"\n  },\n  \"created_at\": \"2030-07-12T02:00:00Z\",\n  \"updated_at\": \"2030-07-12T02:15:00Z\"\n}"
         }
       ],
       "event": [

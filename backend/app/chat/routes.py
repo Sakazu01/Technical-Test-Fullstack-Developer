@@ -4,27 +4,31 @@ from typing import Annotated, Literal
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter, Depends
-from pydantic import BaseModel, Field, StringConstraints
+from fastapi import APIRouter, Body, Depends, Request
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from sqlalchemy import func, select
 from sqlalchemy.orm import joinedload
 
+from app import api_docs as docs
 from app.auth import require_user
 from app.chat.provider import ChatIntent, get_classifier
 from app.config import Settings, get_settings
-from app.db.models import Task, TaskStatus
+from app.db.models import Task, TaskStatus, User
 from app.db.session import DatabaseSession
-from app.errors import ErrorResponse
 
 router = APIRouter(
     prefix="/chat",
     tags=["Chat"],
-    dependencies=[Depends(require_user)],
-    responses={401: {"model": ErrorResponse}, 503: {"model": ErrorResponse}},
+    responses={
+        401: docs.UNAUTHORIZED,
+        429: docs.RATE_LIMITED,
+        503: docs.error("chat_unavailable", "Provider chatbot belum dikonfigurasi."),
+    },
 )
 
 
 class ChatRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
     message: Annotated[
         str, StringConstraints(strip_whitespace=True, min_length=1, max_length=1000)
     ]
@@ -63,20 +67,71 @@ class ChatResponse(BaseModel):
     data: ChatData = Field(default_factory=ChatData)
 
 
-@router.post("", response_model=ChatResponse)
+@router.post(
+    "",
+    response_model=ChatResponse,
+    summary="Tanya chatbot",
+    description=(
+        "LLM mengenali pertanyaan. API membaca data terbaru dari PostgreSQL tanpa mengubah tugas. "
+        "Tenggat hari ini mengikuti TASK_TIMEZONE (default Asia/Jakarta). Judul ambigu menghasilkan `clarification`, "
+        "pertanyaan di luar cakupan menghasilkan `unsupported`."
+    ),
+    responses={
+        200: docs.response("Jawaban dan data pendukung.", docs.ANSWER),
+        422: docs.error(
+            "validation_error",
+            "Periksa kembali data yang dikirim.",
+            message="Field required",
+        ),
+    },
+)
 def ask_chat(
-    payload: ChatRequest,
+    request: Request,
+    user: Annotated[User, Depends(require_user)],
+    payload: Annotated[
+        ChatRequest,
+        Body(
+            openapi_examples={
+                "selesai": {"summary": "Jumlah tugas selesai", "value": docs.QUESTION},
+                "aktif": {
+                    "summary": "Tugas belum selesai",
+                    "value": {
+                        "message": "Tampilkan semua task yang statusnya belum selesai."
+                    },
+                },
+                "todo": {
+                    "summary": "Belum dimulai",
+                    "value": {"message": "Yang belum dikerjakan sama sekali apa?"},
+                },
+                "in_progress": {
+                    "summary": "Sedang dikerjakan",
+                    "value": {"message": "Yang sedang dikerjakan apa?"},
+                },
+                "hari_ini": {
+                    "summary": "Tenggat hari ini",
+                    "value": {"message": "Tugas apa saja yang deadlinenya hari ini?"},
+                },
+                "assignee": {
+                    "summary": "Penanggung jawab",
+                    "value": {
+                        "message": "Siapa assignee dari task Audit halaman login?"
+                    },
+                },
+            }
+        ),
+    ],
     session: DatabaseSession,
     classify: Annotated[Callable[[str], ChatIntent], Depends(get_classifier)],
     settings: Annotated[Settings, Depends(get_settings)],
 ) -> ChatResponse:
+    request.app.state.chat_limit.check(str(user.id))
     session.rollback()
     intent = classify(payload.message)
 
     if intent.operation == "unsupported":
         return ChatResponse(
             kind="unsupported",
-            answer="Saya bisa mengecek tugas yang belum selesai, jumlah tugas yang selesai, "
+            answer="Saya bisa mengecek tugas yang belum dimulai, sedang dikerjakan, atau belum selesai, jumlah tugas yang selesai, "
             "tenggat hari ini, atau penanggung jawab berdasarkan judul.",
         )
 
@@ -92,12 +147,18 @@ def ask_chat(
     tasks = (
         select(Task).options(joinedload(Task.assignee)).order_by(Task.deadline, Task.id)
     )
-    if intent.operation == "unfinished":
-        rows = session.scalars(tasks.where(Task.status != TaskStatus.DONE)).all()
+    status_filters = {
+        "todo": ((TaskStatus.TODO,), "belum dimulai"),
+        "in_progress": ((TaskStatus.IN_PROGRESS,), "sedang dikerjakan"),
+        "unfinished": ((TaskStatus.TODO, TaskStatus.IN_PROGRESS), "belum selesai"),
+    }
+    if intent.operation in status_filters:
+        statuses, label = status_filters[intent.operation]
+        rows = session.scalars(tasks.where(Task.status.in_(statuses))).all()
         answer = (
-            f"Ada {len(rows)} tugas yang belum selesai."
+            f"Ada {len(rows)} tugas yang {label}."
             if rows
-            else "Tidak ada tugas yang belum selesai."
+            else f"Tidak ada tugas yang {label}."
         )
         return ChatResponse(answer=answer, data=ChatData.from_tasks(rows))
 

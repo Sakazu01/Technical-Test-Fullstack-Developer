@@ -1,3 +1,4 @@
+from argparse import ArgumentParser
 from datetime import datetime, timedelta
 from uuid import NAMESPACE_URL, uuid5
 from zoneinfo import ZoneInfo
@@ -97,5 +98,11 @@ def seed_demo_data(session: Session) -> None:
 
 
 if __name__ == "__main__":
+    parser = ArgumentParser()
+    parser.add_argument(
+        "--if-empty", action="store_true", help="Skip existing accounts"
+    )
+    args = parser.parse_args()
     with Session(get_engine()) as session:
-        seed_demo_data(session)
+        if not args.if_empty or session.scalar(select(User.id).limit(1)) is None:
+            seed_demo_data(session)

@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react";
 
 import { Modal } from "@/components/modal";
+import { ErrorAlert } from "@/components/error-alert";
 import { ApiError, getErrorMessage } from "@/lib/api";
 import { statuses, statusNames, type Assignee, type Task, type TaskInput, type TaskStatus } from "./types";
 
@@ -26,19 +27,32 @@ export function TaskForm({
     if (pending) return;
 
     const values = new FormData(event.currentTarget);
+    const input: TaskInput = {
+      title: String(values.get("title") ?? "").trim(),
+      description: String(values.get("description") ?? "").trim(),
+      status: values.get("status") as TaskStatus,
+      deadline: String(values.get("deadline") ?? ""),
+      assignee_id: String(values.get("assignee_id") ?? ""),
+    };
+    const missing: Record<string, string> = {};
+    if (!input.title) missing.title = "Masukkan judul tugas.";
+    if (!input.description) missing.description = "Masukkan deskripsi tugas.";
+    if (!input.deadline) missing.deadline = "Pilih tanggal tenggat.";
+    if (!input.assignee_id) missing.assignee_id = "Pilih penanggung jawab.";
+    const first = Object.keys(missing)[0];
+    if (first) {
+      setFields(missing);
+      setError("Lengkapi kolom yang ditandai.");
+      event.currentTarget.querySelector<HTMLElement>(`[name="${first}"]`)?.focus();
+      return;
+    }
     setError("");
     setFields({});
     setPending(true);
     try {
-      await onSave({
-        title: String(values.get("title") ?? "").trim(),
-        description: String(values.get("description") ?? "").trim(),
-        status: values.get("status") as TaskStatus,
-        deadline: String(values.get("deadline") ?? ""),
-        assignee_id: String(values.get("assignee_id") ?? ""),
-      });
+      await onSave(input);
     } catch (cause) {
-      setError(getErrorMessage(cause));
+      setError(`Gagal menyimpan tugas. ${getErrorMessage(cause)}`);
       if (cause instanceof ApiError) setFields(cause.fields ?? {});
     } finally {
       setPending(false);
@@ -47,8 +61,8 @@ export function TaskForm({
 
   return (
     <Modal title={task ? "Edit tugas" : "Tambah tugas"} busy={pending} onClose={onClose}>
-      <form onSubmit={submit} className="form-stack">
-        {error && <p className="form-error" role="alert">{error}</p>}
+      <form noValidate onSubmit={submit} className="form-stack">
+        {error && <ErrorAlert message={error} />}
         <label className="field">
           Judul
           <input name="title" defaultValue={task?.title} maxLength={120} required aria-invalid={!!fields.title} />
@@ -62,9 +76,10 @@ export function TaskForm({
         <div className="form-columns">
           <label className="field">
             Status
-            <select name="status" defaultValue={task?.status ?? "todo"} required>
+            <select name="status" defaultValue={task?.status ?? "todo"} required aria-invalid={!!fields.status}>
               {statuses.map((status) => <option key={status} value={status}>{statusNames[status]}</option>)}
             </select>
+            {fields.status && <span className="field-error">{fields.status}</span>}
           </label>
           <label className="field">
             Tenggat
