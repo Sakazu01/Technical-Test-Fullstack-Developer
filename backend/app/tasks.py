@@ -86,13 +86,28 @@ def get_task_or_error(session: Session, task_id: UUID) -> Task:
 @router.get("", response_model=TaskPage)
 def list_tasks(
     session: DatabaseSession,
+    q: Annotated[str | None, Query(max_length=120)] = None,
+    status: TaskStatus | None = None,
+    assignee_id: UUID | None = None,
     page: Annotated[int, Query(ge=1, le=1_000_000)] = 1,
     page_size: Annotated[int, Query(ge=1, le=100)] = 25,
 ):
-    total = session.scalar(select(func.count()).select_from(Task))
+    filters = []
+    if q and (term := q.strip()):
+        filters.append(
+            Task.title.icontains(term, autoescape=True)
+            | Task.description.icontains(term, autoescape=True)
+        )
+    if status is not None:
+        filters.append(Task.status == status)
+    if assignee_id is not None:
+        filters.append(Task.assignee_id == assignee_id)
+
+    total = session.scalar(select(func.count()).select_from(Task).where(*filters))
     query = (
         select(Task)
         .options(joinedload(Task.assignee))
+        .where(*filters)
         .order_by(Task.deadline, Task.id)
         .offset((page - 1) * page_size)
         .limit(page_size)

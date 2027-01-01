@@ -1,0 +1,138 @@
+from collections.abc import Callable, Sequence
+from datetime import date, datetime
+from typing import Annotated, Literal
+from uuid import UUID
+from zoneinfo import ZoneInfo
+
+from fastapi import APIRouter, Depends
+from pydantic import BaseModel, Field, StringConstraints
+from sqlalchemy import func, select
+from sqlalchemy.orm import joinedload
+
+from app.auth import require_user
+from app.chat.provider import ChatIntent, get_classifier
+from app.config import Settings, get_settings
+from app.db.models import Task, TaskStatus
+from app.db.session import DatabaseSession
+from app.errors import ErrorResponse
+
+router = APIRouter(
+    prefix="/chat",
+    tags=["Chat"],
+    dependencies=[Depends(require_user)],
+    responses={401: {"model": ErrorResponse}, 503: {"model": ErrorResponse}},
+)
+
+
+class ChatRequest(BaseModel):
+    message: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=1000)
+    ]
+
+
+class ChatTask(BaseModel):
+    id: UUID
+    title: str
+    status: TaskStatus
+    deadline: date
+    assignee: str
+
+
+class ChatData(BaseModel):
+    count: int | None = None
+    tasks: list[ChatTask] = Field(default_factory=list)
+
+    @classmethod
+    def from_tasks(cls, rows: Sequence[Task]):
+        tasks = [
+            ChatTask(
+                id=task.id,
+                title=task.title,
+                status=task.status,
+                deadline=task.deadline,
+                assignee=task.assignee.display_name,
+            )
+            for task in rows
+        ]
+        return cls(count=len(tasks), tasks=tasks)
+
+
+class ChatResponse(BaseModel):
+    kind: Literal["answer", "clarification", "unsupported"] = "answer"
+    answer: str
+    data: ChatData = Field(default_factory=ChatData)
+
+
+@router.post("", response_model=ChatResponse)
+def ask_chat(
+    payload: ChatRequest,
+    session: DatabaseSession,
+    classify: Annotated[Callable[[str], ChatIntent], Depends(get_classifier)],
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> ChatResponse:
+    session.rollback()
+    intent = classify(payload.message)
+
+    if intent.operation == "unsupported":
+        return ChatResponse(
+            kind="unsupported",
+            answer="Saya bisa mengecek tugas yang belum selesai, jumlah tugas yang selesai, "
+            "tenggat hari ini, atau penanggung jawab berdasarkan judul.",
+        )
+
+    if intent.operation == "done_count":
+        count = session.scalar(
+            select(func.count()).select_from(Task).where(Task.status == TaskStatus.DONE)
+        )
+        return ChatResponse(
+            answer=f"Ada {count} tugas yang sudah selesai.",
+            data=ChatData(count=count),
+        )
+
+    tasks = (
+        select(Task).options(joinedload(Task.assignee)).order_by(Task.deadline, Task.id)
+    )
+    if intent.operation == "unfinished":
+        rows = session.scalars(tasks.where(Task.status != TaskStatus.DONE)).all()
+        answer = (
+            f"Ada {len(rows)} tugas yang belum selesai."
+            if rows
+            else "Tidak ada tugas yang belum selesai."
+        )
+        return ChatResponse(answer=answer, data=ChatData.from_tasks(rows))
+
+    if intent.operation == "due_today":
+        today = datetime.now(ZoneInfo(settings.task_timezone)).date()
+        rows = session.scalars(tasks.where(Task.deadline == today)).all()
+        answer = (
+            f"Ada {len(rows)} tugas yang bertenggat hari ini."
+            if rows
+            else "Tidak ada tugas yang bertenggat hari ini."
+        )
+        return ChatResponse(answer=answer, data=ChatData.from_tasks(rows))
+
+    if intent.title is None:
+        return ChatResponse(
+            kind="clarification", answer="Tugas mana yang ingin kamu tanyakan?"
+        )
+
+    rows = session.scalars(
+        tasks.where(func.lower(Task.title) == func.lower(intent.title))
+    ).all()
+    data = ChatData.from_tasks(rows)
+    if not rows:
+        return ChatResponse(
+            answer=f'Tidak ada tugas berjudul "{intent.title}".', data=data
+        )
+    if len(rows) > 1:
+        return ChatResponse(
+            kind="clarification",
+            answer="Ada beberapa tugas dengan judul itu. Berikut tenggat dan penanggung jawabnya.",
+            data=data,
+        )
+
+    task = rows[0]
+    return ChatResponse(
+        answer=f'Penanggung jawab tugas "{task.title}" adalah {task.assignee.display_name}.',
+        data=data,
+    )

@@ -1,12 +1,14 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { Brand } from "@/components/brand";
 import { Icon } from "@/components/icon";
 import { Modal } from "@/components/modal";
+import { ChatPanel } from "@/features/chat/chat-panel";
 import { apiRequest, clearToken, getErrorMessage, readToken } from "@/lib/api";
+import { TaskFilters, taskPath, type Filters } from "./task-filters";
 import { TaskForm } from "./task-form";
 import { TaskList } from "./task-list";
 import type { Assignee, Task, TaskInput, TaskPage, TaskStatus } from "./types";
@@ -23,6 +25,11 @@ export function TaskDashboard() {
   const page = Number.isSafeInteger(requestedPage) && requestedPage > 0
     ? Math.min(requestedPage, 1_000_000)
     : 1;
+  const filters: Filters = useMemo(() => ({
+    q: searchParams.get("q") ?? "",
+    status: searchParams.get("status") ?? "",
+    assigneeId: searchParams.get("assignee_id") ?? "",
+  }), [searchParams]);
   const [revision, setRevision] = useState(0);
   const [result, setResult] = useState<LoadResult>();
   const [dialog, setDialog] = useState<TaskDialog>();
@@ -30,9 +37,13 @@ export function TaskDashboard() {
   const [actionError, setActionError] = useState("");
   const [updating, setUpdating] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
-  const loadKey = `${page}:${revision}`;
+  const [chatVisible, setChatVisible] = useState(false);
+  const listPath = taskPath(page, filters);
+  const loadKey = `${listPath}:${revision}`;
   const loaded = result?.key === loadKey ? result : undefined;
   const current = loaded && "data" in loaded ? loaded : undefined;
+  const assignees = result && "data" in result ? result.assignees : [];
+  const hasFilters = Boolean(filters.q || filters.status || filters.assigneeId);
 
   useEffect(() => {
     if (!readToken()) {
@@ -42,14 +53,14 @@ export function TaskDashboard() {
 
     const controller = new AbortController();
     Promise.all([
-      apiRequest<TaskPage>(`/tasks?page=${page}`, { signal: controller.signal }),
+      apiRequest<TaskPage>(listPath, { signal: controller.signal }),
       apiRequest<Assignee[]>("/users", { signal: controller.signal }),
     ])
       .then(([data, assignees]) => {
         if (controller.signal.aborted) return;
         const lastPage = Math.max(1, Math.ceil(data.total / data.page_size));
         if (page > lastPage) {
-          router.replace(lastPage === 1 ? "/tasks" : `/tasks?page=${lastPage}`);
+          router.replace(taskPath(lastPage, filters));
           return;
         }
         setResult({ key: loadKey, data, assignees });
@@ -59,7 +70,7 @@ export function TaskDashboard() {
       });
 
     return () => controller.abort();
-  }, [loadKey, page, router]);
+  }, [filters, listPath, loadKey, page, router]);
 
   function refresh(message?: string) {
     setRevision((currentRevision) => currentRevision + 1);
@@ -122,12 +133,19 @@ export function TaskDashboard() {
       <header className="app-header">
         <div className="app-shell header-content">
           <Brand />
-          <button className="button button-secondary" onClick={() => {
-            clearToken();
-            router.replace("/login");
-          }}>
-            <Icon name="logout" width={17} height={17} /> Keluar
-          </button>
+          <div className="header-actions">
+            <button className="button button-secondary" onClick={() => setChatVisible(true)}>
+              <Icon name="chat" width={17} height={17} />
+              <span className="sr-only sm:not-sr-only">Chatbot</span>
+            </button>
+            <button className="button button-secondary" onClick={() => {
+              clearToken();
+              router.replace("/login");
+            }}>
+              <Icon name="logout" width={17} height={17} />
+              <span className="sr-only sm:not-sr-only">Keluar</span>
+            </button>
+          </div>
         </div>
       </header>
 
@@ -144,6 +162,14 @@ export function TaskDashboard() {
 
         {notice && <p className="notice success" role="status">{notice}</p>}
         {actionError && dialog?.kind !== "delete" && <p className="form-error" role="alert">{actionError}</p>}
+        {result && (
+          <TaskFilters
+            key={taskPath(1, filters)}
+            filters={filters}
+            assignees={assignees}
+            onApply={(next) => router.replace(taskPath(1, next))}
+          />
+        )}
         <section className="task-panel" aria-label="Daftar tugas" aria-busy={!loaded}>
           {!loaded && <p className="page-message" role="status">Memuat daftar tugas…</p>}
           {loaded && "error" in loaded && (
@@ -162,15 +188,15 @@ export function TaskDashboard() {
                   onDelete={(task) => beginAction({ kind: "delete", task })}
                   onStatusChange={updateStatus}
                 />
-              ) : <p className="page-message">Belum ada tugas.</p>}
+              ) : <p className="page-message">{hasFilters ? "Tidak ada tugas yang cocok dengan filter." : "Belum ada tugas."}</p>}
               {totalPages > 1 && (
                 <nav className="pagination" aria-label="Halaman tugas">
                   <span>Halaman {page} dari {totalPages}</span>
                   <div className="flex items-center gap-2">
-                    <button className="icon-button" aria-label="Halaman sebelumnya" disabled={page <= 1} onClick={() => router.replace(page === 2 ? "/tasks" : `/tasks?page=${page - 1}`)}>
+                    <button className="icon-button" aria-label="Halaman sebelumnya" disabled={page <= 1} onClick={() => router.replace(taskPath(page - 1, filters))}>
                       <Icon name="chevronLeft" width={17} height={17} />
                     </button>
-                    <button className="icon-button" aria-label="Halaman berikutnya" disabled={page >= totalPages} onClick={() => router.replace(`/tasks?page=${page + 1}`)}>
+                    <button className="icon-button" aria-label="Halaman berikutnya" disabled={page >= totalPages} onClick={() => router.replace(taskPath(page + 1, filters))}>
                       <Icon name="chevronRight" width={17} height={17} />
                     </button>
                   </div>
@@ -201,6 +227,7 @@ export function TaskDashboard() {
           </div>
         </Modal>
       )}
+      {chatVisible && <ChatPanel onClose={() => setChatVisible(false)} />}
     </>
   );
 }
