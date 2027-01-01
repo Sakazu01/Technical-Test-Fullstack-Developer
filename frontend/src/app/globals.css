@@ -85,6 +85,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 }
 
 .field textarea { resize: vertical; }
+.field [aria-invalid="true"] { border-color: var(--danger); }
 .field-error { color: var(--danger); font-size: 0.82rem; font-weight: 500; }
 
 .button {

@@ -20,16 +20,19 @@ export function LoginForm({ expired }: { expired: boolean }) {
     if (pending) return;
 
     const form = new FormData(event.currentTarget);
+    const username = String(form.get("username") ?? "").trim();
+    const password = String(form.get("password") ?? "");
+    if (!username || !password) {
+      setError(!username ? "Masukkan nama pengguna." : "Masukkan kata sandi.");
+      return;
+    }
     setPending(true);
     setError("");
     try {
       const token = await apiRequest<{ access_token: string }>("/auth/login", {
         authenticated: false,
         method: "POST",
-        body: JSON.stringify({
-          username: String(form.get("username") ?? "").trim(),
-          password: String(form.get("password") ?? ""),
-        }),
+        body: JSON.stringify({ username, password }),
       });
       saveToken(token.access_token);
       router.replace("/tasks");
@@ -45,8 +48,8 @@ export function LoginForm({ expired }: { expired: boolean }) {
         <Brand />
         <h1 id="login-title">Masuk</h1>
         <p className="muted">Masuk untuk membuka daftar tugas.</p>
-        <form onSubmit={handleLogin} className="form-stack">
-          {expired && !error && <p className="notice">Sesi berakhir. Masuk kembali untuk melanjutkan.</p>}
+        <form noValidate onSubmit={handleLogin} className="form-stack">
+          {expired && !error && <p className="notice" role="alert">Sesi berakhir. Masuk kembali untuk melanjutkan.</p>}
           {error && <p className="form-error" role="alert">{error}</p>}
           <label className="field">
             Nama pengguna
