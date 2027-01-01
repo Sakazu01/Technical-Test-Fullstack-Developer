@@ -1,6 +1,6 @@
 Project task_management {
   database_type: 'PostgreSQL'
-  Note: 'Proposed physical schema. Verify against Alembic migrations before exporting the submission ERD.'
+  Note: 'PostgreSQL schema for users and task assignments.'
 }
 
 Table users {
@@ -17,16 +17,16 @@ Table tasks {
   status varchar(16) [not null]
   deadline date [not null]
   assignee_id uuid [not null]
-  created_at timestamptz [not null]
-  updated_at timestamptz [not null]
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
 
   checks {
     `status IN ('todo', 'in_progress', 'done')` [name: 'tasks_status_check']
   }
 
   indexes {
-    assignee_id
-    (deadline, id)
+    assignee_id [name: 'ix_tasks_assignee_id']
+    (deadline, id) [name: 'ix_tasks_deadline_id']
   }
 }
 
