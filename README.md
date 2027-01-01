@@ -55,4 +55,6 @@ npm run dev
 
 Buka [frontend](http://localhost:3000), [Swagger UI](http://127.0.0.1:8000/docs), atau [OpenAPI JSON](http://127.0.0.1:8000/openapi.json).
 
-Untuk mencoba API, impor Postman Collection dan jalankan request sesuai urutan, mulai dari **Login** dengan akun `demo` dan kata sandi `TaskDemo123!`. Collection menyimpan token, ID assignee, dan ID task dari respons.
+Masuk ke frontend dengan akun demo `demo` dan kata sandi `TaskDemo123!`. Jika port API berbeda, atur `NEXT_PUBLIC_API_BASE_URL` di `frontend/.env.local` lalu jalankan ulang frontend.
+
+Untuk mencoba API, impor Postman Collection dan jalankan request sesuai urutan, mulai dari **Login**. Collection menyimpan token, ID assignee, dan ID task dari respons.
