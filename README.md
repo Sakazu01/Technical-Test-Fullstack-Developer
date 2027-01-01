@@ -38,7 +38,9 @@ uv sync --locked
 uv run --locked python -c "import secrets; print(secrets.token_urlsafe(32))"
 ```
 
-Isi `JWT_SECRET` di file `.env` root dengan hasil perintah terakhir. Lalu dari root repository jalankan PostgreSQL dan API:
+Isi `JWT_SECRET` di `.env` root dengan hasil perintah terakhir. Simpan semua kunci di file lokal ini. Jika port `5432` sudah digunakan, ubah `POSTGRES_PORT` menjadi `5433` dan ganti `:5432/` dengan `:5433/` di `DATABASE_URL`. Nama database, pengguna, dan kata sandi di URL harus sesuai dengan pengaturan PostgreSQL. Docker memakai nilai awal tersebut saat membuat volume baru.
+
+Jalankan PostgreSQL dan API dari root repository:
 
 ```bash
 docker compose up -d --wait postgres
@@ -58,13 +60,25 @@ npm run dev
 
 Buka [frontend](http://localhost:3000), [Swagger UI](http://127.0.0.1:8000/docs), atau [OpenAPI JSON](http://127.0.0.1:8000/openapi.json).
 
-Masuk ke frontend dengan akun demo `demo` dan kata sandi `TaskDemo123!`. Jika port API berbeda, atur `NEXT_PUBLIC_API_BASE_URL` di `frontend/.env.local` lalu jalankan ulang frontend.
+Masuk dengan akun `demo` dan kata sandi awal `TaskDemo123!`. Proses seeding membuat tiga akun dan enam tugas contoh. Jika Anda mengubah `DEMO_PASSWORD` sebelum seeding pertama, gunakan nilai tersebut untuk login dan variabel `password` di Postman. Menjalankan seed ulang tidak mengganti kata sandi akun yang sudah ada.
+
+Jika port API berbeda, atur `NEXT_PUBLIC_API_BASE_URL` di `frontend/.env.local` dan `base_url` di Postman, lalu jalankan ulang frontend.
 
 Untuk mencoba API, impor Postman Collection dan jalankan request sesuai urutan, mulai dari **Login**. Collection menyimpan token, ID assignee, dan ID task dari respons.
 
 ### Menjalankan chatbot
 
-Chatbot memakai SDK `openai` dengan output terstruktur. Contoh konfigurasi untuk Ollama lokal dengan model `qwen3.5:9b` yang sudah terpasang:
+Chatbot memakai SDK Python `openai` dengan output terstruktur. Pilih satu konfigurasi berikut di `.env` root, lalu jalankan ulang FastAPI. Fitur pengelolaan tugas tetap berfungsi tanpa provider LLM.
+
+**Google Gemini** — Buat kunci di [Google AI Studio](https://aistudio.google.com/apikey) dan masukkan sebagai `LLM_API_KEY`. Kosongkan `LLM_REASONING_EFFORT` jika sebelumnya menggunakan Ollama.
+
+```dotenv
+LLM_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai/
+LLM_MODEL=gemini-3.1-flash-lite
+LLM_API_KEY=
+```
+
+**Ollama lokal** — Jalankan Ollama dan unduh model dengan `ollama pull qwen3.5:9b`. Kosongkan `LLM_API_KEY` agar kunci cloud tidak terkirim ke server lokal.
 
 ```dotenv
 LLM_BASE_URL=http://127.0.0.1:11434/v1
@@ -72,8 +86,6 @@ LLM_MODEL=qwen3.5:9b
 LLM_REASONING_EFFORT=none
 LLM_TIMEOUT_SECONDS=90
 ```
-
-Masukkan pengaturan tersebut ke `.env` di root, nyalakan Ollama, lalu jalankan ulang FastAPI. Untuk provider cloud, isi `LLM_MODEL` dan `LLM_API_KEY` dengan kredensial provider. Gunakan `LLM_BASE_URL` beralamat HTTPS untuk endpoint kompatibel selain endpoint default OpenAI. Model harus mendukung respons JSON terstruktur. Jika provider belum dikonfigurasi, fitur tugas tetap bisa digunakan.
 
 Buka **Chatbot** dari dashboard dan coba:
 
