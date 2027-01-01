@@ -9,3 +9,9 @@ coverage/
 .env
 .env.*
 !.env.example
+
+# Python
+backend/.venv/
+backend/.pytest_cache/
+backend/.ruff_cache/
+__pycache__/

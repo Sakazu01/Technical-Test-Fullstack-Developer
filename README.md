@@ -11,20 +11,41 @@ Aplikasi manajemen tugas untuk technical test Fullstack Developer PT Moonlay Tec
 | Database | PostgreSQL, SQLAlchemy, Alembic |
 | Pengembangan | npm, uv, Docker Compose, ESLint |
 | Dokumentasi API | OpenAPI dan Postman Collection |
-| Bonus chatbot | Provider LLM yang dipanggil dari FastAPI |
 
 ## Arsitektur
 
 ![Arsitektur Task Management dari Next.js ke FastAPI, PostgreSQL, dan provider LLM](docs/architecture/system-overview.png)
 
-Next.js menangani antarmuka login dan daftar tugas. FastAPI memvalidasi akses dan menggunakan SQLAlchemy untuk membaca atau menulis PostgreSQL. Chatbot memakai provider LLM untuk memahami pertanyaan, lalu backend menyusun jawaban dari hasil query pada data tugas.
+Next.js menyediakan antarmuka aplikasi. FastAPI menyediakan login, daftar pengguna, dan CRUD tugas dengan autentikasi JWT. SQLAlchemy menghubungkan API ke PostgreSQL. Setiap tugas memiliki satu penanggung jawab melalui `tasks.assignee_id → users.id`.
 
 - [Sumber diagram Draw.io](docs/architecture/system-overview.drawio)
-- [Rancangan ERD dalam format DBML](docs/erd/schema.dbml)
+- [ERD PostgreSQL](docs/erd/task-management-erd.png) dan [sumber DBML](docs/erd/schema.dbml)
+- [Postman Collection](docs/postman/task-management.postman_collection.json)
 
 ## Cara menjalankan
 
-Untuk menjalankan frontend, pastikan Node.js dan npm sudah terpasang. Dari root repository, jalankan:
+Siapkan Node.js 24, npm, uv, serta Docker dengan Docker Compose. uv memakai Python 3.14 untuk backend.
+
+Dari root repository, salin `.env.example` ke `.env` jika belum ada. Pasang dependensi Python dan buat kunci JWT lokal:
+
+```bash
+cp .env.example .env
+cd backend
+uv sync --locked
+uv run --locked python -c "import secrets; print(secrets.token_urlsafe(32))"
+```
+
+Isi `JWT_SECRET` di file `.env` root dengan hasil perintah terakhir. Lalu dari root repository jalankan PostgreSQL dan API:
+
+```bash
+docker compose up -d --wait postgres
+cd backend
+uv run --locked alembic upgrade head
+uv run --locked python -m app.seed
+uv run --locked uvicorn app.main:app --reload
+```
+
+Di terminal lain, jalankan frontend dari root repository:
 
 ```bash
 cd frontend
@@ -32,4 +53,6 @@ npm ci
 npm run dev
 ```
 
-Buka [localhost:3000](http://localhost:3000).
+Buka [frontend](http://localhost:3000), [Swagger UI](http://127.0.0.1:8000/docs), atau [OpenAPI JSON](http://127.0.0.1:8000/openapi.json).
+
+Untuk mencoba API, impor Postman Collection dan jalankan request sesuai urutan, mulai dari **Login** dengan akun `demo` dan kata sandi `TaskDemo123!`. Collection menyimpan token, ID assignee, dan ID task dari respons.
