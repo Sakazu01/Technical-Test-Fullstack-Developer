@@ -68,26 +68,34 @@ Untuk mencoba API, impor Postman Collection dan jalankan request sesuai urutan, 
 
 ### Menjalankan chatbot
 
-Chatbot memakai SDK Python `openai` dengan output terstruktur. Pilih satu konfigurasi berikut di `.env` root, lalu jalankan ulang FastAPI. Fitur pengelolaan tugas tetap berfungsi tanpa provider LLM.
+Chatbot bersifat opsional. Login dan pengelolaan tugas tetap berfungsi tanpa konfigurasi AI.
 
-**Google Gemini** — Buat kunci di [Google AI Studio](https://aistudio.google.com/apikey) dan masukkan sebagai `LLM_API_KEY`. Kosongkan `LLM_REASONING_EFFORT` jika sebelumnya menggunakan Ollama.
+1. Pilih layanan atau server lokal yang kompatibel dengan OpenAI Chat Completions. Pilih model yang mendukung respons JSON terstruktur (`json_schema`). Backend menggunakan SDK Python `openai` untuk berkomunikasi dengan layanan tersebut.
+2. Buka file `.env` di direktori utama proyek. Isi tiga variabel berikut sesuai dokumentasi layanan yang dipilih.
+
+   | Variabel | Nilai yang diisi |
+   | --- | --- |
+   | `LLM_BASE_URL` | URL dasar API yang kompatibel, tanpa akhiran `/chat/completions`. Gunakan HTTPS untuk layanan cloud. |
+   | `LLM_MODEL` | ID model yang tersedia di akun atau server lokal Anda. |
+   | `LLM_API_KEY` | Kunci API dari layanan yang dipilih. Biarkan kosong jika server lokal tidak memerlukan autentikasi. |
+
+3. Jalankan ulang FastAPI agar konfigurasi terbaca. Untuk model lokal, pastikan server model juga berjalan.
+4. Masuk ke aplikasi, buka **Chatbot** di dashboard, lalu kirim pertanyaan tentang tugas.
+
+<details>
+<summary>Contoh konfigurasi yang sudah diuji dengan Google Gemini</summary>
+
+Buat kunci di [Google AI Studio](https://aistudio.google.com/apikey). Ganti `<kunci-api>` dengan kunci Anda di file `.env`.
 
 ```dotenv
 LLM_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai/
 LLM_MODEL=gemini-3.1-flash-lite
-LLM_API_KEY=
+LLM_API_KEY=<kunci-api>
 ```
 
-**Ollama lokal** — Jalankan Ollama dan unduh model dengan `ollama pull qwen3.5:9b`. Kosongkan `LLM_API_KEY` agar kunci cloud tidak terkirim ke server lokal.
+</details>
 
-```dotenv
-LLM_BASE_URL=http://127.0.0.1:11434/v1
-LLM_MODEL=qwen3.5:9b
-LLM_REASONING_EFFORT=none
-LLM_TIMEOUT_SECONDS=90
-```
-
-Buka **Chatbot** dari dashboard dan coba:
+**Contoh pertanyaan**
 
 - Tampilkan semua tugas yang belum selesai.
 - Berapa jumlah tugas yang sudah selesai?
