@@ -28,10 +28,16 @@ TaskId = Annotated[
     ),
 ]
 Title = Annotated[
-    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)
+    str,
+    StringConstraints(
+        strip_whitespace=True, min_length=1, max_length=120, pattern=r"^[^\x00]+$"
+    ),
 ]
 Description = Annotated[
-    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)
+    str,
+    StringConstraints(
+        strip_whitespace=True, min_length=1, max_length=2000, pattern=r"^[^\x00]+$"
+    ),
 ]
 
 
@@ -115,6 +121,7 @@ def list_tasks(
         str | None,
         Query(
             max_length=120,
+            pattern=r"^[^\x00]*$",
             description="Kata kunci judul atau deskripsi, misalnya audit.",
         ),
     ] = None,

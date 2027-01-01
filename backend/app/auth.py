@@ -3,10 +3,10 @@ from typing import Annotated, Literal
 from uuid import UUID
 
 import jwt
-from fastapi import APIRouter, Body, Depends
+from fastapi import APIRouter, Body, Depends, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pwdlib import PasswordHash
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 
 from app import api_docs as docs
@@ -24,7 +24,8 @@ TOKEN_ISSUER = "task-management"
 
 
 class LoginRequest(BaseModel):
-    username: str = Field(min_length=1, max_length=80)
+    model_config = ConfigDict(extra="forbid")
+    username: str = Field(min_length=1, max_length=80, pattern=r"^[^\x00]+$")
     password: str = Field(min_length=1, max_length=256)
 
 
@@ -50,6 +51,7 @@ def unauthorized() -> ApiError:
     responses={
         200: docs.response("Token JWT untuk akses API.", docs.TOKEN),
         401: docs.error("invalid_credentials", "Nama pengguna atau kata sandi salah."),
+        429: docs.RATE_LIMITED,
         422: docs.error(
             "validation_error",
             "Periksa kembali data yang dikirim.",
@@ -58,12 +60,16 @@ def unauthorized() -> ApiError:
     },
 )
 def login(
+    request: Request,
     payload: Annotated[
         LoginRequest, Body(openapi_examples={"demo": {"value": docs.LOGIN}})
     ],
     session: DatabaseSession,
     settings: Annotated[Settings, Depends(get_settings)],
 ) -> TokenResponse:
+    request.app.state.login_limit.check(
+        request.client.host if request.client else "unknown"
+    )
     account = session.scalar(
         select(User).where(User.username == payload.username.strip())
     )

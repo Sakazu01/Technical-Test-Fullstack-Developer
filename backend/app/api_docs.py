@@ -49,6 +49,7 @@ def error(code: str, description: str, **fields: str) -> dict:
     return {"model": ErrorResponse, **response(description, {"error": details})}
 
 
+RATE_LIMITED = error("rate_limited", "Terlalu banyak permintaan. Coba lagi sebentar.")
 UNAUTHORIZED = error(
     "unauthorized", "Sesi tidak valid atau sudah berakhir. Silakan masuk kembali."
 )
