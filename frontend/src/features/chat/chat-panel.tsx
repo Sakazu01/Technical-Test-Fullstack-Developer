@@ -61,7 +61,7 @@ export function ChatPanel({ visible, onClose, inputRef, message, setMessage }: P
       setEntries((history) => [...history, { question: trimmed, result }]);
     } catch (cause) {
       if (!controller.signal.aborted) {
-        setError(getErrorMessage(cause));
+        setError(`Pertanyaan gagal dikirim. ${getErrorMessage(cause)}`);
         setMessage((draft) => draft || trimmed);
       }
     } finally {

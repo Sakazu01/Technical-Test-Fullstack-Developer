@@ -4,6 +4,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { Brand } from "@/components/brand";
+import { ErrorAlert } from "@/components/error-alert";
 import { Icon } from "@/components/icon";
 import { Modal } from "@/components/modal";
 import { ChatPanel } from "@/features/chat/chat-panel";
@@ -128,10 +129,15 @@ export function TaskDashboard() {
       });
       refresh("Status tugas berhasil diperbarui.");
     } catch (error) {
-      setActionError(getErrorMessage(error));
+      setActionError(`Gagal mengubah status "${task.title}". ${getErrorMessage(error)}`);
     } finally {
       setUpdating(null);
     }
+  }
+
+  function cancelDelete() {
+    setActionError("");
+    setDialog(undefined);
   }
 
   async function deleteTask(task: Task) {
@@ -143,7 +149,7 @@ export function TaskDashboard() {
       setDialog(undefined);
       refresh("Tugas berhasil dihapus.");
     } catch (error) {
-      setActionError(getErrorMessage(error));
+      setActionError(`Gagal menghapus tugas. ${getErrorMessage(error)}`);
     } finally {
       setDeleting(false);
     }
@@ -187,7 +193,7 @@ export function TaskDashboard() {
           </div>
 
           {notice && <p className="notice success" role="status">{notice}</p>}
-          {actionError && dialog?.kind !== "delete" && <p className="form-error" role="alert">{actionError}</p>}
+          {actionError && dialog?.kind !== "delete" && <ErrorAlert message={actionError} />}
           {result && (
             <TaskFilters
               key={taskPath(1, filters)}
@@ -200,7 +206,7 @@ export function TaskDashboard() {
             {!loaded && <p className="page-message" role="status">Memuat daftar tugas…</p>}
             {loaded && "error" in loaded && (
               <div className="page-message" role="alert">
-                <p>{loaded.error}</p>
+                <p className="form-error">Daftar tugas gagal dimuat. {loaded.error}</p>
                 <button className="button button-secondary mt-3" onClick={() => refresh()}>Coba lagi</button>
               </div>
             )}
@@ -244,11 +250,11 @@ export function TaskDashboard() {
         />
       )}
       {dialog?.kind === "delete" && (
-        <Modal title="Hapus tugas" busy={deleting} onClose={() => setDialog(undefined)}>
+        <Modal title="Hapus tugas" busy={deleting} onClose={cancelDelete}>
           <p className="muted">Hapus tugas <strong>{dialog.task.title}</strong>?</p>
           {actionError && <p className="form-error mt-3" role="alert">{actionError}</p>}
           <div className="dialog-actions mt-6">
-            <button className="button button-secondary" onClick={() => setDialog(undefined)} disabled={deleting}>Batal</button>
+            <button className="button button-secondary" onClick={cancelDelete} disabled={deleting}>Batal</button>
             <button className="button button-danger" onClick={() => deleteTask(dialog.task)} disabled={deleting}>
               {deleting ? "Menghapus…" : "Hapus tugas"}
             </button>
