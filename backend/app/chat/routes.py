@@ -99,6 +99,14 @@ def ask_chat(
                         "message": "Tampilkan semua task yang statusnya belum selesai."
                     },
                 },
+                "todo": {
+                    "summary": "Belum dimulai",
+                    "value": {"message": "Yang belum dikerjakan sama sekali apa?"},
+                },
+                "in_progress": {
+                    "summary": "Sedang dikerjakan",
+                    "value": {"message": "Yang sedang dikerjakan apa?"},
+                },
                 "hari_ini": {
                     "summary": "Tenggat hari ini",
                     "value": {"message": "Tugas apa saja yang deadlinenya hari ini?"},
@@ -123,7 +131,7 @@ def ask_chat(
     if intent.operation == "unsupported":
         return ChatResponse(
             kind="unsupported",
-            answer="Saya bisa mengecek tugas yang belum selesai, jumlah tugas yang selesai, "
+            answer="Saya bisa mengecek tugas yang belum dimulai, sedang dikerjakan, atau belum selesai, jumlah tugas yang selesai, "
             "tenggat hari ini, atau penanggung jawab berdasarkan judul.",
         )
 
@@ -139,12 +147,18 @@ def ask_chat(
     tasks = (
         select(Task).options(joinedload(Task.assignee)).order_by(Task.deadline, Task.id)
     )
-    if intent.operation == "unfinished":
-        rows = session.scalars(tasks.where(Task.status != TaskStatus.DONE)).all()
+    status_filters = {
+        "todo": ((TaskStatus.TODO,), "belum dimulai"),
+        "in_progress": ((TaskStatus.IN_PROGRESS,), "sedang dikerjakan"),
+        "unfinished": ((TaskStatus.TODO, TaskStatus.IN_PROGRESS), "belum selesai"),
+    }
+    if intent.operation in status_filters:
+        statuses, label = status_filters[intent.operation]
+        rows = session.scalars(tasks.where(Task.status.in_(statuses))).all()
         answer = (
-            f"Ada {len(rows)} tugas yang belum selesai."
+            f"Ada {len(rows)} tugas yang {label}."
             if rows
-            else "Tidak ada tugas yang belum selesai."
+            else f"Tidak ada tugas yang {label}."
         )
         return ChatResponse(answer=answer, data=ChatData.from_tasks(rows))
 

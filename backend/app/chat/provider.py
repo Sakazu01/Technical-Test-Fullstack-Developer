@@ -12,7 +12,12 @@ from app.errors import ApiError
 
 CLASSIFICATION_PROMPT = """
 Classify the user's question about the task management app. Return the operation and title.
-- unfinished: list tasks whose status is not done. Example: "Tampilkan semua tugas yang belum selesai."
+Interpret short Indonesian follow-ups as task questions, including informal spelling and typos.
+Distinguish starting a task from finishing it. Choose the most specific requested status:
+- todo: not started yet. "belum dikerjakan", "belm dikerjakan sama sekali", "belum dimulai", "belum disentuh", "to do".
+- in_progress: already started and still being worked on. "sedang dikerjakan", "lagi digarap", "dalam proses", "in progress".
+- unfinished: both todo and in_progress. "belum selesai", "belum beres", "belum done", or explicitly asking for both statuses.
+If a question says "sudah dimulai tapi belum selesai", use in_progress.
 - done_count: count done tasks. Example: "Berapa jumlah tugas yang sudah selesai?"
 - due_today: list tasks due today. Example: "Tugas apa saja yang deadlinenya hari ini?"
 - find_assignee: find the assignee of a task by title. Example: "Siapa assignee dari task Audit halaman login?"
@@ -27,7 +32,13 @@ class ChatIntent(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     operation: Literal[
-        "unfinished", "done_count", "due_today", "find_assignee", "unsupported"
+        "todo",
+        "in_progress",
+        "unfinished",
+        "done_count",
+        "due_today",
+        "find_assignee",
+        "unsupported",
     ]
     title: str | None
 

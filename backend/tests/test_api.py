@@ -217,6 +217,8 @@ def test_search_escapes_wildcards_and_combines_filters(client, credentials):
 
 def test_chat_queries_current_data_and_requires_authentication(client, credentials):
     questions = {
+        "belum dimulai": ChatIntent(operation="todo", title=None),
+        "sedang dikerjakan": ChatIntent(operation="in_progress", title=None),
         "belum selesai": ChatIntent(operation="unfinished", title=None),
         "jumlah selesai": ChatIntent(operation="done_count", title=None),
         "hari ini": ChatIntent(operation="due_today", title=None),
@@ -234,7 +236,14 @@ def test_chat_queries_current_data_and_requires_authentication(client, credentia
         assert response.status_code == 200
         return response.json()["data"]
 
-    assert len(ask("belum selesai")["tasks"]) == 4
+    todo = ask("belum dimulai")["tasks"]
+    ongoing = ask("sedang dikerjakan")["tasks"]
+    assert len(todo) == len(ongoing) == 2
+    assert all(task["status"] == "todo" for task in todo)
+    assert all(task["status"] == "in_progress" for task in ongoing)
+    assert {t["id"] for t in ask("belum selesai")["tasks"]} == {
+        t["id"] for t in todo + ongoing
+    }
     assert ask("jumlah selesai")["count"] == 2
     assert {task["title"] for task in ask("hari ini")["tasks"]} == {
         "Audit halaman login",
@@ -252,6 +261,8 @@ def test_chat_queries_current_data_and_requires_authentication(client, credentia
     )
     assert ask("jumlah selesai")["count"] == 3
     assert len(ask("belum selesai")["tasks"]) == 3
+    assert ask("belum dimulai")["count"] == 1
+    assert ask("sedang dikerjakan")["count"] == 2
 
 
 def test_chat_handles_missing_provider_and_ambiguous_titles(client, credentials):
