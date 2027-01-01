@@ -1,0 +1,33 @@
+Project task_management {
+  database_type: 'PostgreSQL'
+  Note: 'PostgreSQL schema for users and task assignments.'
+}
+
+Table users {
+  id uuid [pk, not null]
+  username varchar(80) [not null, unique]
+  display_name varchar(120) [not null]
+  password_hash text [not null]
+}
+
+Table tasks {
+  id uuid [pk, not null]
+  title varchar(120) [not null]
+  description varchar(2000) [not null]
+  status varchar(16) [not null]
+  deadline date [not null]
+  assignee_id uuid [not null]
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+
+  checks {
+    `status IN ('todo', 'in_progress', 'done')` [name: 'tasks_status_check']
+  }
+
+  indexes {
+    assignee_id [name: 'ix_tasks_assignee_id']
+    (deadline, id) [name: 'ix_tasks_deadline_id']
+  }
+}
+
+Ref: tasks.assignee_id > users.id [delete: restrict]

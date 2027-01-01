@@ -1,0 +1,17 @@
+# Frontend
+node_modules/
+.next/
+out/
+coverage/
+*.tsbuildinfo
+
+# Environment lokal
+.env
+.env.*
+!.env.example
+
+# Python
+backend/.venv/
+backend/.pytest_cache/
+backend/.ruff_cache/
+__pycache__/
