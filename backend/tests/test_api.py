@@ -9,8 +9,10 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 
 from app.auth import SIGNING_ALGORITHM, TOKEN_ISSUER
-from app.config import get_settings
+from app.chat.provider import ChatIntent, classify_question, get_classifier
+from app.config import Settings, get_settings
 from app.db.session import get_session
+from app.errors import ApiError
 from app.seed import seed_demo_data
 
 TEST_SECRET = "test-only-secret-value-for-api-integration"
@@ -187,3 +189,109 @@ def test_task_pagination_is_stable_for_equal_deadlines(client, credentials):
         ).status_code
         == 422
     )
+
+
+def test_search_escapes_wildcards_and_combines_filters(client, credentials):
+    assignee_id = client.get("/api/v1/users", headers=credentials).json()[0]["id"]
+    payload = make_payload(assignee_id)
+    for title, status in (
+        ("Audit 100% selesai", "done"),
+        ("Audit 100% ulang", "todo"),
+        ("Audit 100 perkara", "done"),
+    ):
+        body = {**payload, "title": title, "status": status}
+        assert (
+            client.post("/api/v1/tasks", json=body, headers=credentials).status_code
+            == 201
+        )
+
+    response = client.get(
+        "/api/v1/tasks",
+        params={"q": "  AUDIT 100%  ", "status": "done", "assignee_id": assignee_id},
+        headers=credentials,
+    )
+    assert response.status_code == 200
+    assert response.json()["total"] == 1
+    assert response.json()["items"][0]["title"] == "Audit 100% selesai"
+
+
+def test_chat_queries_current_data_and_requires_authentication(client, credentials):
+    questions = {
+        "belum selesai": ChatIntent(operation="unfinished", title=None),
+        "jumlah selesai": ChatIntent(operation="done_count", title=None),
+        "hari ini": ChatIntent(operation="due_today", title=None),
+        "siapa assignee": ChatIntent(
+            operation="find_assignee", title="Audit halaman login"
+        ),
+    }
+    client.app.dependency_overrides[get_classifier] = lambda: questions.__getitem__
+    assert client.post("/api/v1/chat", json={"message": "hari ini"}).status_code == 401
+
+    def ask(question):
+        response = client.post(
+            "/api/v1/chat", headers=credentials, json={"message": question}
+        )
+        assert response.status_code == 200
+        return response.json()["data"]
+
+    assert len(ask("belum selesai")["tasks"]) == 4
+    assert ask("jumlah selesai")["count"] == 2
+    assert {task["title"] for task in ask("hari ini")["tasks"]} == {
+        "Audit halaman login",
+        "Perbarui dokumentasi API",
+    }
+    assigned = ask("siapa assignee")["tasks"][0]
+    assert assigned["assignee"] == "Rani Putri"
+    assert (
+        client.patch(
+            f"/api/v1/tasks/{assigned['id']}",
+            headers=credentials,
+            json={"status": "done"},
+        ).status_code
+        == 200
+    )
+    assert ask("jumlah selesai")["count"] == 3
+    assert len(ask("belum selesai")["tasks"]) == 3
+
+
+def test_chat_handles_missing_provider_and_ambiguous_titles(client, credentials):
+    settings = Settings(jwt_secret=TEST_SECRET, llm_model="")
+    client.app.dependency_overrides[get_classifier] = lambda: (
+        lambda question: classify_question(question, settings)
+    )
+    response = client.post(
+        "/api/v1/chat", headers=credentials, json={"message": "Tugas hari ini"}
+    )
+    assert response.status_code == 503
+    assert response.json()["error"]["code"] == "chat_unavailable"
+
+    assignee_id = client.get("/api/v1/users", headers=credentials).json()[0]["id"]
+    duplicate = {**make_payload(assignee_id), "title": "Audit halaman login"}
+    assert (
+        client.post("/api/v1/tasks", json=duplicate, headers=credentials).status_code
+        == 201
+    )
+    client.app.dependency_overrides[get_classifier] = lambda: (
+        lambda _: ChatIntent(operation="find_assignee", title=duplicate["title"])
+    )
+    response = client.post(
+        "/api/v1/chat", headers=credentials, json={"message": "Siapa assignee?"}
+    )
+    assert response.json()["kind"] == "clarification"
+    assert len(response.json()["data"]["tasks"]) == 2
+
+
+@pytest.mark.parametrize(
+    "url", ["http://example.com/v1", "https://[invalid", "https://localhost:invalid/v1"]
+)
+def test_chat_rejects_invalid_provider_configuration(url):
+    settings = Settings(
+        jwt_secret=TEST_SECRET,
+        llm_model="test-model",
+        llm_base_url=url,
+        llm_api_key="test-key",
+    )
+    with pytest.raises(ApiError) as failure:
+        classify_question("Tugas hari ini", settings)
+    assert failure.value.status == 503
+    assert failure.value.details.code == "chat_unavailable"
